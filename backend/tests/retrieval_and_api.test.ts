@@ -82,6 +82,12 @@ test("HTTP server exposes analysis, impact, ask, and blocks path traversal", asy
     const health = (await healthRes.json()) as { totalFiles: number };
     assert.equal(health.totalFiles, 2);
 
+    const rootRes = await fetch(`${baseUrl}/`);
+    assert.equal(rootRes.status, 200);
+    assert.match(rootRes.headers.get("content-type") ?? "", /text\/html/);
+    const html = await rootRes.text();
+    assert.match(html, /RepoLens/);
+
     const askRes = await fetch(`${baseUrl}/api/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

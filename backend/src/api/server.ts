@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { analyzeRepository } from "../analyzer/index.ts";
 import { computeImpact, generateMermaidDiagram } from "../analyzer/graph.ts";
+import { getFallbackDashboardHtml } from "./fallback-ui.ts";
 import {
   answerQuestion,
   buildChunks,
@@ -224,6 +225,13 @@ export function createRepoLensServer(options: ServerOptions): {
           fs.createReadStream(fileToServe).pipe(res);
           return;
         }
+      }
+
+      // Serve built-in dashboard UI when frontend/dist is not built locally
+      if (method === "GET" && (pathname === "/" || pathname === "/index.html")) {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(getFallbackDashboardHtml());
+        return;
       }
 
       sendJson(res, 404, { error: "Not found" });
