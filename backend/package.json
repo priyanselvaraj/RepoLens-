@@ -1,0 +1,15 @@
+{
+  "name": "@repolens/backend",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Static dependency graph analyzer, cited BM25/LLM retriever, CLI, and HTTP server for RepoLens",
+  "bin": {
+    "repolens": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "cli": "node src/cli.ts",
+    "serve": "node src/cli.ts serve ..",
+    "typecheck": "tsc --noEmit"
+  }
+}

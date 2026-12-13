@@ -1,0 +1,8 @@
+services:
+  repolens:
+    build: .
+    ports:
+      - "4173:4173"
+    volumes:
+      - .:/workspace:ro
+    command: ["node", "backend/src/cli.ts", "serve", "/workspace", "--port", "4173"]

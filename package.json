@@ -1,0 +1,15 @@
+{
+  "name": "repolens",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Codebase Onboarding & Architecture Explorer — Static dependency graph, Mermaid generator, blast-radius analysis, and cited Q&A",
+  "scripts": {
+    "test": "node --test backend/tests/*.test.ts",
+    "benchmark": "node benchmarks/run-benchmark.ts",
+    "analyze": "node backend/src/cli.ts analyze .",
+    "serve": "node backend/src/cli.ts serve . --port 4173",
+    "frontend:dev": "npm --prefix frontend run dev",
+    "frontend:build": "npm --prefix frontend run build"
+  }
+}

@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  backend-and-benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run backend unit and API tests
+        run: npm test
+      - name: Run self-analysis & retrieval benchmark
+        run: npm run benchmark
+      - name: Verify CLI circular dependency check
+        run: node backend/src/cli.ts analyze . --fail-on-cycle
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci || npm --prefix frontend install
+      - name: Typecheck and build frontend
+        run: npm run frontend:build
