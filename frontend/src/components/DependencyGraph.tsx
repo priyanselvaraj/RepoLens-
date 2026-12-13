@@ -15,8 +15,8 @@ interface PositionedNode {
   radius: number;
 }
 
-const SVG_WIDTH = 860;
-const SVG_HEIGHT = 480;
+const SVG_WIDTH = 920;
+const BASE_HEIGHT = 480;
 
 export function DependencyGraph({
   nodes,
@@ -32,53 +32,46 @@ export function DependencyGraph({
     return ["all", ...dirs];
   }, [nodes]);
 
-  const filteredNodes = useMemo(() => {
-    const base =
-      directoryFilter === "all"
-        ? nodes
-        : nodes.filter((n) => n.directory === directoryFilter);
-    return [...base]
-      .sort((a, b) => b.hotspotScore - a.hotspotScore || a.id.localeCompare(b.id))
-      .slice(0, 45);
+  const matchingNodes = useMemo(() => {
+    return directoryFilter === "all"
+      ? nodes
+      : nodes.filter((n) => n.directory === directoryFilter);
   }, [nodes, directoryFilter]);
 
-  const positioned = useMemo(() => {
-    const count = filteredNodes.length;
-    if (count === 0) return new Map<string, PositionedNode>();
+  const filteredNodes = useMemo(() => {
+    return [...matchingNodes]
+      .sort((a, b) => b.hotspotScore - a.hotspotScore || a.id.localeCompare(b.id))
+      .slice(0, 28)
+      .sort((a, b) => a.directory.localeCompare(b.directory) || a.id.localeCompare(b.id));
+  }, [matchingNodes]);
 
-    // Group by directory columns and spread cleanly so edges stay readable
-    const dirGroups = new Map<string, GraphNode[]>();
-    for (const n of filteredNodes) {
-      const list = dirGroups.get(n.directory) ?? [];
-      list.push(n);
-      dirGroups.set(n.directory, list);
+  const { positioned, svgHeight } = useMemo(() => {
+    const count = filteredNodes.length;
+    if (count === 0) {
+      return { positioned: new Map<string, PositionedNode>(), svgHeight: BASE_HEIGHT };
     }
 
-    const dirs = Array.from(dirGroups.keys()).sort();
-    const map = new Map<string, PositionedNode>();
+    const cols = Math.min(6, Math.max(2, Math.ceil(Math.sqrt(count * 1.4))));
+    const rows = Math.ceil(count / cols);
+    const height = Math.max(BASE_HEIGHT, rows * 95 + 70);
     const padX = 95;
     const padY = 60;
     const usableW = SVG_WIDTH - padX * 2;
-    const usableH = SVG_HEIGHT - padY * 2;
+    const usableH = height - padY * 2;
+    const map = new Map<string, PositionedNode>();
 
-    dirs.forEach((dir, colIdx) => {
-      const colNodes = dirGroups.get(dir) ?? [];
-      const x =
-        dirs.length === 1
-          ? SVG_WIDTH / 2
-          : padX + (colIdx / (dirs.length - 1)) * usableW;
-
-      colNodes.forEach((node, rowIdx) => {
-        const y =
-          colNodes.length === 1
-            ? SVG_HEIGHT / 2
-            : padY + (rowIdx / (colNodes.length - 1)) * usableH;
-        const radius = Math.min(22, Math.max(8, 8 + Math.sqrt(node.hotspotScore)));
-        map.set(node.id, { node, x, y, radius });
-      });
+    filteredNodes.forEach((node, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const stagger = row % 2 === 1 ? 18 : -18;
+      const baseX = cols === 1 ? SVG_WIDTH / 2 : padX + (col / (cols - 1)) * usableW;
+      const x = Math.max(55, Math.min(SVG_WIDTH - 55, baseX + (cols > 2 ? stagger : 0)));
+      const y = rows === 1 ? height / 2 : padY + (row / (rows - 1)) * usableH;
+      const radius = Math.min(20, Math.max(9, 9 + Math.sqrt(node.hotspotScore) * 0.85));
+      map.set(node.id, { node, x, y, radius });
     });
 
-    return map;
+    return { positioned: map, svgHeight: height };
   }, [filteredNodes]);
 
   const visibleEdges = useMemo(() => {
@@ -93,7 +86,9 @@ export function DependencyGraph({
         <div>
           <h2>Dependency Graph</h2>
           <p className="muted">
-            Click any module node to inspect symbols, blast radius, and source.
+            {matchingNodes.length > filteredNodes.length
+              ? `Showing top ${filteredNodes.length} of ${matchingNodes.length} modules by coupling.`
+              : "Click any module node to inspect symbols, blast radius, and source."}
           </p>
         </div>
         <div className="graph-controls">
@@ -128,7 +123,7 @@ export function DependencyGraph({
 
       <div className="graph-canvas-wrap">
         <svg
-          viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
+          viewBox={`0 0 ${SVG_WIDTH} ${svgHeight}`}
           className="graph-svg"
           role="img"
           aria-label="Module dependency graph"
@@ -159,7 +154,7 @@ export function DependencyGraph({
           </defs>
 
           <g
-            transform={`translate(${SVG_WIDTH / 2}, ${SVG_HEIGHT / 2}) scale(${zoom}) translate(${-SVG_WIDTH / 2}, ${-SVG_HEIGHT / 2})`}
+            transform={`translate(${SVG_WIDTH / 2}, ${svgHeight / 2}) scale(${zoom}) translate(${-SVG_WIDTH / 2}, ${-svgHeight / 2})`}
           >
             {visibleEdges.map((edge) => {
               const fromPos = positioned.get(edge.from)!;
@@ -201,7 +196,9 @@ export function DependencyGraph({
 
             {Array.from(positioned.values()).map(({ node, x, y, radius }) => {
               const isSelected = selectedNodeId === node.id;
-              const shortName = node.id.split("/").pop() ?? node.id;
+              const rawName = node.id.split("/").pop() ?? node.id;
+              const shortName =
+                rawName.length > 18 ? `${rawName.slice(0, 16)}…` : rawName;
               const fill = isSelected
                 ? "#38bdf8"
                 : node.fanIn > 2

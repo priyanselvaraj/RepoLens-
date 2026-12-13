@@ -76,10 +76,17 @@ export function scanRepository(
   const results: ScannedFile[] = [];
 
   function walk(currentDir: string): void {
-    const entries = fs.readdirSync(currentDir, { withFileTypes: true });
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(currentDir, { withFileTypes: true });
+    } catch {
+      // Gracefully skip unreadable/protected directories (e.g., EPERM, EACCES)
+      return;
+    }
     entries.sort((a, b) => a.name.localeCompare(b.name));
 
     for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) {
         if (ignoreDirs.has(entry.name)) continue;
         walk(path.join(currentDir, entry.name));
@@ -92,10 +99,14 @@ export function scanRepository(
       if (language === "other") continue;
       if (language === "markdown" && !includeMarkdown) continue;
 
-      const fileStat = fs.statSync(absPath);
-      if (fileStat.size > maxBytes) continue;
-
-      const buffer = fs.readFileSync(absPath);
+      let buffer: Buffer;
+      try {
+        const fileStat = fs.statSync(absPath);
+        if (fileStat.size > maxBytes) continue;
+        buffer = fs.readFileSync(absPath);
+      } catch {
+        continue;
+      }
       // Skip binary-looking files containing null bytes
       if (buffer.includes(0)) continue;
 
@@ -106,7 +117,7 @@ export function scanRepository(
         absolutePath: absPath,
         language,
         loc: countLines(content),
-        sizeBytes: fileStat.size,
+        sizeBytes: buffer.length,
         content,
       });
     }

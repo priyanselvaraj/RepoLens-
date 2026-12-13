@@ -184,24 +184,27 @@ export function getFallbackDashboardHtml(): string {
 
     function renderGraph() {
       const filter = document.getElementById("dir-filter").value;
-      const nodes = (filter === "all" ? analysis.nodes : analysis.nodes.filter(n => n.directory === filter))
-        .slice().sort((a, b) => b.hotspotScore - a.hotspotScore).slice(0, 45);
-      const byDir = new Map();
-      for (const n of nodes) {
-        if (!byDir.has(n.directory)) byDir.set(n.directory, []);
-        byDir.get(n.directory).push(n);
-      }
-      const dirs = Array.from(byDir.keys()).sort();
+      const matching = filter === "all" ? analysis.nodes : analysis.nodes.filter(n => n.directory === filter);
+      const nodes = matching
+        .slice()
+        .sort((a, b) => b.hotspotScore - a.hotspotScore || a.id.localeCompare(b.id))
+        .slice(0, 28)
+        .sort((a, b) => a.directory.localeCompare(b.directory) || a.id.localeCompare(b.id));
+
+      const count = nodes.length;
+      const cols = Math.min(6, Math.max(2, Math.ceil(Math.sqrt(count * 1.4))));
+      const rows = Math.max(1, Math.ceil(count / cols));
+      const W = 920, H = Math.max(460, rows * 95 + 70), px = 95, py = 60;
       const pos = new Map();
-      const W = 860, H = 460, px = 90, py = 55;
-      dirs.forEach((dir, ci) => {
-        const list = byDir.get(dir);
-        const x = dirs.length === 1 ? W / 2 : px + (ci / (dirs.length - 1)) * (W - px * 2);
-        list.forEach((node, ri) => {
-          const y = list.length === 1 ? H / 2 : py + (ri / (list.length - 1)) * (H - py * 2);
-          const r = Math.min(20, Math.max(8, 8 + Math.sqrt(node.hotspotScore)));
-          pos.set(node.id, { node, x, y, r });
-        });
+      nodes.forEach((node, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const stagger = row % 2 === 1 ? 18 : -18;
+        const baseX = cols === 1 ? W / 2 : px + (col / (cols - 1)) * (W - px * 2);
+        const x = Math.max(55, Math.min(W - 55, baseX + (cols > 2 ? stagger : 0)));
+        const y = rows === 1 ? H / 2 : py + (row / (rows - 1)) * (H - py * 2);
+        const r = Math.min(20, Math.max(9, 9 + Math.sqrt(node.hotspotScore) * 0.85));
+        pos.set(node.id, { node, x, y, r });
       });
 
       const parts = ['<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#64748b"/></marker></defs>'];
@@ -215,10 +218,12 @@ export function getFallbackDashboardHtml(): string {
       for (const { node, x, y, r } of pos.values()) {
         const sel = selectedNodeId === node.id;
         const fill = sel ? "#38bdf8" : node.fanIn > 2 ? "#f59e0b" : "#1e293b";
-        const name = node.id.split("/").pop();
-        parts.push('<g style="cursor:pointer" data-id="' + esc(node.id) + '" transform="translate(' + x + ',' + y + ')"><circle r="' + r + '" fill="' + fill + '" stroke="' + (sel ? "#e0f2fe" : "#94a3b8") + '" stroke-width="' + (sel ? 2.5 : 1.5) + '"/><text y="' + (r + 13) + '" text-anchor="middle" fill="#cbd5e1" font-size="10.5">' + esc(name) + '</text><title>' + esc(node.id) + '</title></g>');
+        const raw = node.id.split("/").pop();
+        const name = raw.length > 18 ? raw.slice(0, 16) + "…" : raw;
+        parts.push('<g style="cursor:pointer" data-id="' + esc(node.id) + '" transform="translate(' + x + ',' + y + ')"><circle r="' + r + '" fill="' + fill + '" stroke="' + (sel ? "#e0f2fe" : "#94a3b8") + '" stroke-width="' + (sel ? 2.5 : 1.5) + '"/><text y="' + (r + 14) + '" text-anchor="middle" fill="#cbd5e1" font-size="10.5">' + esc(name) + '</text><title>' + esc(node.id) + '</title></g>');
       }
       const svg = document.getElementById("graph-svg");
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
       svg.innerHTML = parts.join("");
       svg.querySelectorAll("g[data-id]").forEach(g => {
         g.addEventListener("click", () => selectNode(g.getAttribute("data-id")));
